@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 import { projectLonLat, type MapPoint } from './geography';
+import {
+  CENTER, CENTRAL_PARK_FEATURES, GREAT_LAWN, HARLEM_MEER, PARK, PARK_BOUNDS, PARK_OPEN, PARK_PATHS,
+  PARK_WATER, RESERVOIR, SHEEP_MEADOW, SOUTHERN_POND, THE_LAKE, pointInPolygon,
+  type CentralParkFeatureMetadata,
+} from './centralParkData';
+export type { CentralParkFeatureMetadata, ParkFeatureId as CentralParkFeatureId } from './centralParkData';
 
 /**
  * A compact, deliberately stylised Central Park scene. Coordinates stay in the
@@ -11,80 +17,8 @@ import { projectLonLat, type MapPoint } from './geography';
  * - https://centralparknyc.org/locations/bow-bridge-boat-landing
  */
 
-export type CentralParkFeatureId =
-  | 'reservoir'
-  | 'the-lake'
-  | 'great-lawn'
-  | 'sheep-meadow'
-  | 'bethesda-terrace'
-  | 'bow-bridge'
-  | 'mall-tree-alley';
-
-export type CentralParkFeatureMetadata = {
-  id: CentralParkFeatureId;
-  name: string;
-  kind: 'water' | 'meadow' | 'terrace' | 'bridge' | 'allee';
-  longitude: number;
-  latitude: number;
-  position: MapPoint;
-  source?: string;
-};
-
-const ll = (longitude: number, latitude: number): MapPoint => projectLonLat(longitude, latitude);
-const polygon = (points: readonly (readonly [number, number])[]): MapPoint[] => points.map(([longitude, latitude]) => ll(longitude, latitude));
-
-const PARK = polygon([
-  [-73.9819, 40.7681], [-73.9730, 40.7644], [-73.9493, 40.7969], [-73.9580, 40.8005],
-]);
-
-const parkBounds = PARK.reduce((bounds, [x, z]) => ({
-  minX: Math.min(bounds.minX, x), maxX: Math.max(bounds.maxX, x),
-  minZ: Math.min(bounds.minZ, z), maxZ: Math.max(bounds.maxZ, z),
-}), { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity });
-
 /** Bounds of the detailed module in shared map units, useful to camera/QA code. */
-export const CENTRAL_PARK_DETAIL_BOUNDS = parkBounds;
-
-const CENTER = {
-  reservoir: ll(-73.9665, 40.7850),
-  theLake: ll(-73.9712, 40.7757),
-  greatLawn: ll(-73.9665, 40.7810),
-  sheepMeadow: ll(-73.9745, 40.7718),
-  bethesdaTerrace: ll(-73.9709, 40.7743),
-  bowBridge: ll(-73.9719, 40.7759),
-  mall: ll(-73.9710, 40.7700),
-} as const;
-
-function offsetPolygon(center: MapPoint, offsets: readonly (readonly [number, number])[]): MapPoint[] {
-  return offsets.map(([x, z]) => [center[0] + x, center[1] + z]);
-}
-
-// Dimensions are map units (25 m each), kept inside the rotated park parcel.
-const RESERVOIR = offsetPolygon(CENTER.reservoir, [
-  [-8.5, -14], [8.5, -14], [8.5, 14], [-8.5, 14],
-]);
-const THE_LAKE = offsetPolygon(CENTER.theLake, [
-  [-6.0, -4.2], [-3.0, -6.0], [3.7, -5.4], [6.2, -1.3],
-  [4.4, 4.8], [-1.2, 5.8], [-5.7, 3.0],
-]);
-const GREAT_LAWN = offsetPolygon(CENTER.greatLawn, [
-  [-6.0, -5.8], [4.8, -5.6], [6.1, -1.5], [5.0, 5.4],
-  [-4.7, 5.8], [-6.3, 1.1],
-]);
-const SHEEP_MEADOW = offsetPolygon(CENTER.sheepMeadow, [
-  [-5.3, -4.7], [4.8, -4.5], [5.8, -1.0], [4.2, 4.7],
-  [-3.8, 5.1], [-5.8, 1.2],
-]);
-
-export const CENTRAL_PARK_FEATURES: readonly CentralParkFeatureMetadata[] = [
-  { id: 'reservoir', name: 'Jacqueline Kennedy Onassis Reservoir', kind: 'water', longitude: -73.9665, latitude: 40.7850, position: CENTER.reservoir },
-  { id: 'the-lake', name: 'The Lake', kind: 'water', longitude: -73.9712, latitude: 40.7757, position: CENTER.theLake },
-  { id: 'great-lawn', name: 'Great Lawn', kind: 'meadow', longitude: -73.9665, latitude: 40.7810, position: CENTER.greatLawn },
-  { id: 'sheep-meadow', name: 'Sheep Meadow', kind: 'meadow', longitude: -73.9745, latitude: 40.7718, position: CENTER.sheepMeadow },
-  { id: 'bethesda-terrace', name: 'Bethesda Terrace and Fountain', kind: 'terrace', longitude: -73.9709, latitude: 40.7743, position: CENTER.bethesdaTerrace, source: 'https://centralparknyc.org/locations/bethesda-terrace' },
-  { id: 'bow-bridge', name: 'Bow Bridge', kind: 'bridge', longitude: -73.9719, latitude: 40.7759, position: CENTER.bowBridge, source: 'https://centralparknyc.org/locations/bow-bridge-boat-landing' },
-  { id: 'mall-tree-alley', name: 'The Mall tree allée', kind: 'allee', longitude: -73.9710, latitude: 40.7700, position: CENTER.mall },
-];
+export const CENTRAL_PARK_DETAIL_BOUNDS = PARK_BOUNDS;
 
 /** Re-exported with a descriptive name for data and QA consumers. */
 export const CENTRAL_PARK_FEATURE_METADATA = CENTRAL_PARK_FEATURES;
@@ -128,7 +62,10 @@ function surfaceGeometry(points: readonly MapPoint[], y: number): THREE.BufferGe
   if (!triangles.length) return undefined;
   const positions: number[] = [];
   for (const [a, b, c] of triangles) {
-    positions.push(shape[a].x, y, shape[a].y, shape[c].x, y, shape[c].y, shape[b].x, y, shape[b].y);
+    const first = shape[a]; const second = shape[b]; const third = shape[c];
+    const cross = (second.x - first.x) * (third.y - first.y) - (second.y - first.y) * (third.x - first.x);
+    const order = cross < 0 ? [a, b, c] : [a, c, b];
+    for (const index of order) positions.push(shape[index].x, y, shape[index].y);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -178,15 +115,6 @@ function addPath(parent: THREE.Group, name: string, points: readonly MapPoint[],
   parent.add(mesh);
 }
 
-function pointInPolygon(point: MapPoint, points: readonly MapPoint[]): boolean {
-  let inside = false;
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const [xi, zi] = points[i]; const [xj, zj] = points[j];
-    if ((zi > point[1]) !== (zj > point[1]) && point[0] < (xj - xi) * (point[1] - zi) / ((zj - zi) || 1e-9) + xi) inside = !inside;
-  }
-  return inside;
-}
-
 function distanceToSegment(point: MapPoint, a: MapPoint, b: MapPoint): number {
   const dx = b[0] - a[0]; const dz = b[1] - a[1]; const lengthSq = dx * dx + dz * dz || 1;
   const t = Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dz) / lengthSq));
@@ -208,30 +136,26 @@ type TreePoint = { x: number; z: number; scale: number; seed: number };
 
 function addTreeClusters(parent: THREE.Group, pathPoints: readonly (readonly MapPoint[])[]): number {
   const clusters: Array<{ center: MapPoint; radius: number; count: number; seed: number }> = [
-    // Local projected anchors keep the seeded woodland patches inside the
-    // rotated park parcel; water and meadow masks below carve the clearings.
-    { center: [-18, -151], radius: 9.0, count: 128, seed: 13 },
-    { center: [3, -153], radius: 9.0, count: 128, seed: 29 },
-    { center: [-18, -91], radius: 8.0, count: 118, seed: 47 },
-    { center: [7, -91], radius: 8.0, count: 118, seed: 71 },
-    { center: [-18, -40], radius: 7.0, count: 112, seed: 89 },
-    { center: [7, -42], radius: 7.0, count: 112, seed: 107 },
-    { center: [-18, -72], radius: 6.5, count: 108, seed: 131 },
-    { center: [7, -123], radius: 7.5, count: 108, seed: 163 },
+    { center: [-18, -179], radius: 9.0, count: 118, seed: 13 }, { center: [8, -180], radius: 8.0, count: 118, seed: 29 },
+    { center: [-19, -151], radius: 10.0, count: 140, seed: 47 }, { center: [8, -151], radius: 10.0, count: 140, seed: 71 },
+    { center: [-20, -126], radius: 8.0, count: 105, seed: 89 }, { center: [8, -126], radius: 7.5, count: 105, seed: 107 },
+    { center: [-19, -100], radius: 7.0, count: 96, seed: 131 }, { center: [10, -101], radius: 7.0, count: 96, seed: 163 },
+    { center: [-19, -76], radius: 8.0, count: 120, seed: 181 }, { center: [9, -72], radius: 8.0, count: 120, seed: 193 },
+    { center: [-19, -51], radius: 6.5, count: 90, seed: 211 }, { center: [6, -49], radius: 6.0, count: 90, seed: 223 },
   ];
   const trees: TreePoint[] = [];
   const clusterCounts: number[] = [];
-  const forbidden = [RESERVOIR, THE_LAKE, GREAT_LAWN, SHEEP_MEADOW];
+  const forbidden = [...PARK_WATER, ...PARK_OPEN];
   for (const cluster of clusters) {
     const random = seeded(cluster.seed);
     let attempts = 0;
     let accepted = 0;
-    while (attempts < cluster.count * 30 && accepted < cluster.count && trees.length < 900) {
+    while (attempts < cluster.count * 30 && accepted < cluster.count && trees.length < 1500) {
       attempts += 1;
       const angle = random() * Math.PI * 2;
       const radius = Math.sqrt(random()) * cluster.radius;
       const point: MapPoint = [cluster.center[0] + Math.cos(angle) * radius, cluster.center[1] + Math.sin(angle) * radius];
-      if (!pointInPolygon(point, PARK) || forbidden.some((zone) => pointInPolygon(point, zone)) || distanceToPaths(point, pathPoints) < 0.95) continue;
+      if (!pointInPolygon(point, PARK) || forbidden.some((zone) => pointInPolygon(point, zone)) || distanceToPaths(point, pathPoints) < 0.52) continue;
       if (Math.hypot(point[0] - CENTER.bethesdaTerrace[0], point[1] - CENTER.bethesdaTerrace[1]) < 3.2) continue;
       if (trees.some((tree) => Math.hypot(point[0] - tree.x, point[1] - tree.z) < 0.52)) continue;
       trees.push({ x: point[0], z: point[1], scale: 0.78 + random() * 0.45, seed: cluster.seed + trees.length });
@@ -246,7 +170,7 @@ function addTreeClusters(parent: THREE.Group, pathPoints: readonly (readonly Map
     const z = -46.5 - index * 1.75;
     for (const x of [-3.1, 0.9]) {
       const point: MapPoint = [x + (mallRandom() - 0.5) * 0.28, z];
-      if (!pointInPolygon(point, PARK) || [RESERVOIR, THE_LAKE, GREAT_LAWN, SHEEP_MEADOW].some((zone) => pointInPolygon(point, zone)) || distanceToPaths(point, pathPoints) < 0.78) continue;
+      if (!pointInPolygon(point, PARK) || forbidden.some((zone) => pointInPolygon(point, zone)) || distanceToPaths(point, pathPoints) < 0.52) continue;
       if ([...trees, ...mallRows].some((tree) => Math.hypot(point[0] - tree.x, point[1] - tree.z) < 0.52)) continue;
       mallRows.push({ x: point[0], z: point[1], scale: 0.82 + mallRandom() * 0.28, seed: 300 + index });
     }
@@ -290,7 +214,7 @@ function addBridgeSegment(parent: THREE.Group, name: string, from: THREE.Vector3
 
 function addBowBridge(parent: THREE.Group, materials: ParkMaterials): void {
   const group = new THREE.Group(); group.name = 'central-park-bow-bridge'; group.userData.featureId = 'bow-bridge'; parent.add(group);
-  const [west, east] = [ll(-73.9727, 40.7761), ll(-73.9710, 40.7757)];
+  const [west, east] = [projectLonLat(-73.9727, 40.7761), projectLonLat(-73.9710, 40.7757)];
   const points: THREE.Vector3[] = [];
   for (let i = 0; i <= 10; i += 1) {
     const t = i / 10; points.push(new THREE.Vector3(west[0] + (east[0] - west[0]) * t, 0.48 + Math.sin(t * Math.PI) * 0.22, west[1] + (east[1] - west[1]) * t));
@@ -319,6 +243,45 @@ function addBethesdaTerrace(parent: THREE.Group, materials: ParkMaterials): void
   addCylinder(group, 'bethesda-fountain-crown', x, 1.03, z - 1.22, 0.40, 0.10, materials.bronze, 16);
 }
 
+function addParkFixtures(parent: THREE.Group, materials: ParkMaterials): void {
+  // A few low, repeated fixtures give scale to the paths without turning the park into clutter.
+  const fixtures: Array<[number, number, string]> = [
+    [-15.0, -52.0, '서쪽 산책로 벤치'], [-1.3, -72.0, '램블 벤치'], [8.6, -101.0, '그레이트 론 벤치'],
+    [-12.8, -148.0, '북쪽 숲 벤치'], [8.2, -185.0, '할렘 미어 벤치'],
+  ];
+  fixtures.forEach(([x, z, label], index) => {
+    const bench = addBox(parent, `central-park-bench-${index + 1}`, x, 0.38, z, 0.72, 0.12, 0.18, materials.limestone);
+    bench.userData.label = label;
+    addBox(parent, `central-park-bench-leg-${index + 1}`, x - 0.23, 0.28, z, 0.07, 0.12, 0.12, materials.bronze);
+    addBox(parent, `central-park-bench-leg-${index + 1}-b`, x + 0.23, 0.28, z, 0.07, 0.12, 0.12, materials.bronze);
+  });
+  for (const [index, x, z] of [[0, -16, -118], [1, 11, -134], [2, -16, -91], [3, 12, -59]] as const) {
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), materials.limestone);
+    rock.name = `central-park-rock-${index + 1}`; rock.position.set(x, 0.52, z); rock.scale.set(1.2, 0.65, 0.9); rock.castShadow = true; parent.add(rock);
+  }
+}
+
+function addGreatLawnBallfields(parent: THREE.Group, materials: ParkMaterials): void {
+  const [x, z] = CENTER.greatLawn;
+  for (let index = 0; index < 3; index += 1) {
+    const field = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 0.018, 32), materials.meadow);
+    field.name = `central-park-great-lawn-ballfield-${index + 1}`;
+    field.position.set(x - 3.7 + index * 3.7, 0.385, z + 1.4); field.scale.set(1.2, 1, 0.78); field.receiveShadow = true; parent.add(field);
+  }
+}
+
+/** The detailed park's raised walking surface, kept above the shared city ground. */
+export const CENTRAL_PARK_GROUND_HEIGHT = 0.36;
+/** Dry, central walkable anchor for the broad destination camera. */
+export const CENTRAL_PARK_SAFE_ANCHOR: MapPoint = [CENTER.greatLawn[0] - 1.8, CENTER.greatLawn[1] + 1.2];
+export function isCentralParkGround(x: number, z: number): boolean {
+  return pointInPolygon([x, z], PARK) && !PARK_WATER.some((zone) => pointInPolygon([x, z], zone));
+}
+export function isCentralParkDetail(x: number, z: number): boolean { return pointInPolygon([x, z], PARK); }
+export function centralParkGroundHeight(x: number, z: number): number {
+  return isCentralParkGround(x, z) ? CENTRAL_PARK_GROUND_HEIGHT : Number.NEGATIVE_INFINITY;
+}
+
 export function addCentralPark(root: THREE.Group): void {
   const group = new THREE.Group();
   group.name = 'central-park-detailed';
@@ -329,26 +292,20 @@ export function addCentralPark(root: THREE.Group): void {
   root.add(group);
 
   addSurface(group, 'central-park-base', PARK, 0.35, materials.base);
-  addSurface(group, 'central-park-reservoir', RESERVOIR, 0.39, materials.water);
-  addOutline(group, 'central-park-reservoir-shoreline', RESERVOIR, 0.405, materials.waterEdge);
-  addSurface(group, 'central-park-the-lake', THE_LAKE, 0.39, materials.water);
-  addOutline(group, 'central-park-the-lake-shoreline', THE_LAKE, 0.405, materials.waterEdge);
+  for (const [index, water] of PARK_WATER.entries()) {
+    const id = ['reservoir', 'the-lake', 'harlem-meer', 'southern-pond'][index];
+    addSurface(group, `central-park-${id}`, water, 0.39, materials.water);
+    addOutline(group, `central-park-${id}-shoreline`, water, 0.405, materials.waterEdge);
+  }
   addSurface(group, 'central-park-great-lawn', GREAT_LAWN, 0.372, materials.lawn);
   addSurface(group, 'central-park-sheep-meadow', SHEEP_MEADOW, 0.374, materials.meadow);
-
-  const paths: MapPoint[][] = [
-    [[-4.5, -70], [-2.8, -64], [-1.7, -57], [-1.0, -46]] as MapPoint[],
-    [[-20, -84], [-13, -83], [-5, -84], [2, -83], [8, -84]] as MapPoint[],
-    [[-20, -109], [-20, -123], [-13, -133], [-4, -132], [1, -121], [1, -108]] as MapPoint[],
-    [[-18, -48], [-16, -57], [-9, -62], [-2, -59], [4, -49]] as MapPoint[],
-    [[-18, -106], [-13, -99], [-5, -97], [3, -101], [7, -111]] as MapPoint[],
-  ];
-  paths.forEach((path, index) => addPath(group, `central-park-winding-path-${index + 1}`, path, index === 0 ? 0.44 : 0.40, materials.path));
-  addPath(group, 'central-park-mall-tree-alley-path', paths[0], 0.44, materials.path);
+  PARK_PATHS.forEach((path, index) => addPath(group, `central-park-walking-loop-${index + 1}`, path, index < 2 ? 0.46 : 0.40, materials.path));
   group.userData.pathWidthUnits = 0.40;
-  group.userData.pathCount = paths.length + 1;
+  group.userData.pathCount = PARK_PATHS.length;
 
-  addTreeClusters(group, paths);
+  addTreeClusters(group, PARK_PATHS);
+  addGreatLawnBallfields(group, materials);
+  addParkFixtures(group, materials);
   addBethesdaTerrace(group, materials);
   addBowBridge(group, materials);
 }

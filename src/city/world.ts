@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createLandmarks } from './landmarkModels';
-import { addCentralPark } from './centralPark';
+import { addCentralPark, centralParkGroundHeight, isCentralParkDetail, isCentralParkGround } from './centralPark';
 import { addStatueOfLiberty, isLibertyGround, libertyGroundHeight, LIBERTY_COLLISION_FOOTPRINT } from './liberty';
 import { addTimesSquare } from './timesSquare';
 import { addCivicLandmarks, CIVIC_LANDMARK_FOOTPRINTS } from './civicLandmarks';
@@ -42,8 +42,10 @@ export type World = {
   groundHeight: (x: number, z: number) => number;
 };
 
-export function isGround(x: number, z: number): boolean { return isManhattanBridgeGround(x, z) || isBrooklynBridgeGround(x, z) || isHighLineGround(x, z) || isDumboGround(x, z) || baseIsGround(x, z) || isLibertyGround(x, z); }
+export function isGround(x: number, z: number): boolean { return isCentralParkGround(x, z) || isManhattanBridgeGround(x, z) || isBrooklynBridgeGround(x, z) || isHighLineGround(x, z) || isDumboGround(x, z) || baseIsGround(x, z) || isLibertyGround(x, z); }
 export function groundHeight(x: number, z: number): number {
+  const centralParkHeight = centralParkGroundHeight(x, z);
+  if (Number.isFinite(centralParkHeight)) return centralParkHeight;
   const manhattanHeight = manhattanBridgeGroundHeight(x, z);
   if (Number.isFinite(manhattanHeight)) return manhattanHeight;
   const brooklynHeight = brooklynBridgeGroundHeight(x, z);
@@ -212,7 +214,7 @@ function addLights(): THREE.Light[] {
 export function createWorld(): World {
   const root = new THREE.Group(); root.name = 'full-manhattan-world';
   addWater(root); addContext(root); addCentralPark(root); addStatueOfLiberty(root); addTimesSquare(root); addCivicLandmarks(root); addHighLine(root); addBrooklynBridge(root); addManhattanBridge(root); addDumbo(root); addInfrastructure(root);
-  const buildings = createBuildingSpecs().filter((building) => !isDedicatedModelReplacementFootprint(building)); addBuildingMeshes(root, buildings);
+  const buildings = createBuildingSpecs().filter((building) => !isDedicatedModelReplacementFootprint(building) && !isCentralParkDetail(building.x, building.z)); addBuildingMeshes(root, buildings);
   const landmarkGroup = createLandmarks({ project: (longitude, latitude) => { const [x, z] = projectLonLat(longitude, latitude); return { x, z }; } });
   landmarkGroup.position.y = 0.28;
   root.add(landmarkGroup);

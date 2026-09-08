@@ -33,7 +33,7 @@ function createGraphicTexture(spec: BillboardSpec): THREE.Texture | undefined {
   context.strokeStyle = 'rgba(255,255,255,.75)'; context.lineWidth = 5; context.strokeRect(14, 14, 484, 228);
   context.fillStyle = '#fffdf0'; context.font = '800 52px Arial, sans-serif'; context.textAlign = 'center'; context.textBaseline = 'middle';
   context.fillText(spec.text, 256, 126);
-  context.fillStyle = 'rgba(255,255,255,.86)'; context.font = '600 17px monospace'; context.fillText('TIMES SQUARE / 47TH', 256, 207);
+  context.fillStyle = 'rgba(255,255,255,.86)'; context.font = '600 17px sans-serif'; context.fillText('타임스 스퀘어 / 47번가', 256, 207);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
@@ -96,10 +96,10 @@ export function addTimesSquare(root: THREE.Group): void {
   addRoad(root, 'times-square-seventh-avenue', x, z, 12.5, 0.86, Math.PI / 2);
   addTktsStairs(root, x, z);
   const footprints: TimesSquareFootprint[] = [];
-  addTower(root, footprints, 0, -3.5, -2.55, 2.45, 2.0, 6.8, 'south', [{ text: 'TKTS', color: '#c43835', accent: '#f2a13a' }, { text: 'BROADWAY', color: '#7c2dd1', accent: '#e94e98' }]);
-  addTower(root, footprints, 1, 3.45, -2.5, 2.5, 2.05, 6.1, 'south', [{ text: 'NYC', color: '#1359b4', accent: '#31c9d8' }, { text: 'LIVE', color: '#0a776f', accent: '#b8f35c' }]);
-  addTower(root, footprints, 2, -3.6, 2.55, 2.35, 2.05, 7.5, 'north', [{ text: '47TH', color: '#e34e2e', accent: '#ffce55' }, { text: 'CITY', color: '#073b72', accent: '#62b8ed' }]);
-  addTower(root, footprints, 3, 3.45, 2.55, 2.55, 2.1, 6.7, 'north', [{ text: 'TIMES', color: '#d01f6e', accent: '#ff865e' }, { text: 'SQUARE', color: '#1e2e55', accent: '#55e4d5' }]);
+  addTower(root, footprints, 0, -3.5, -2.55, 2.45, 2.0, 6.8, 'south', [{ text: '공연 티켓', color: '#c43835', accent: '#f2a13a' }, { text: '브로드웨이', color: '#7c2dd1', accent: '#e94e98' }]);
+  addTower(root, footprints, 1, 3.45, -2.5, 2.5, 2.05, 6.1, 'south', [{ text: '뉴욕', color: '#1359b4', accent: '#31c9d8' }, { text: '라이브', color: '#0a776f', accent: '#b8f35c' }]);
+  addTower(root, footprints, 2, -3.6, 2.55, 2.35, 2.05, 7.5, 'north', [{ text: '47번가', color: '#e34e2e', accent: '#ffce55' }, { text: '시티', color: '#073b72', accent: '#62b8ed' }]);
+  addTower(root, footprints, 3, 3.45, 2.55, 2.55, 2.1, 6.7, 'north', [{ text: '타임스', color: '#d01f6e', accent: '#ff865e' }, { text: '스퀘어', color: '#1e2e55', accent: '#55e4d5' }]);
   (root.userData as { timesSquareFootprints?: TimesSquareFootprint[] }).timesSquareFootprints = footprints;
 }
 
