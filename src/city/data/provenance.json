@@ -1,0 +1,23 @@
+{
+  "generatedAt": "2026-09-08T10:23:04.465Z",
+  "buildingSource": "https://data.cityofnewyork.us/resource/5zhs-2jue.json",
+  "buildingMetadata": "https://data.cityofnewyork.us/api/views/5zhs-2jue",
+  "boundarySource": "https://data.cityofnewyork.us/resource/gthc-hcne.geojson",
+  "boundaryMetadata": "https://data.cityofnewyork.us/api/views/gthc-hcne",
+  "query": {
+    "$select": "bin,height_roof,the_geom",
+    "$where": "bin >= 1000000 AND bin < 2000000 AND within_box(the_geom,40.70,-74.06,40.90,-73.90)",
+    "$limit": "50000",
+    "$order": "bin"
+  },
+  "sourceCount": 45037,
+  "renderedCount": 45009,
+  "bytes": 1234336,
+  "bounds": {
+    "minX": -94.8,
+    "maxX": 120.4,
+    "minZ": -577.2,
+    "maxZ": 330.8
+  },
+  "notes": "Footprints are quantized to 2.5m projected units and simplified to at most 16 vertices for browser rendering. Heights convert height_roof feet to meters, then to 25m world units. Landmark-adjacent records are omitted so dedicated landmark models can occupy their real centers. Borough boundary rings retain up to 400 Manhattan coastline vertices and 180 contextual shore vertices; the NJ shore patch used for the George Washington landing is declared in worldData because gthc-hcne covers NYC boroughs only."
+}

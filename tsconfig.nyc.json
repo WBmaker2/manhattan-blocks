@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.json","compilerOptions":{"noEmit":true},"include":["src/NYCApp.tsx","src/nyc-main.tsx","src/nyc.css","src/city/**/*.ts","src/vite-env.d.ts"]}
