@@ -5,5 +5,5 @@ import { resolve } from 'node:path';
 export default defineConfig({
   base: '/manhattan-blocks/',
   plugins: [react()],
-  build: { outDir: 'dist', emptyOutDir: true, rollupOptions: { input: resolve(__dirname, 'nyc.html') } },
+  build: { outDir: 'dist', emptyOutDir: true, rollupOptions: { input: resolve(__dirname, 'index.html') } },
 });
